@@ -19,14 +19,12 @@ fun main() = runBlocking {
     val startTime = System.currentTimeMillis()
 
     // 1: Jalankan fetchUserProfile dan fetchUserPosts secara PARALEL dengan async
-    val profileDeferred = async { fetchUserProfile("user123") }
-    val postsDeferred = async { fetchUserPosts("user123") }
+    val profile = async { fetchUserProfile("u1") }
+    val posts = async { fetchUserPosts("u1") }
 
     // 2: Tunggu kedua hasil dengan await(), lalu tampilkan dengan println
-    val profile = profileDeferred.await()
-    val posts = postsDeferred.await()
-    
-    println("Hasil: $profile | $posts")
+    println(profile.await())
+    println(posts.await())
 
     val endTime = System.currentTimeMillis()
     
