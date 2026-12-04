@@ -6,9 +6,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.ktor.client.plugins.ClientRequestException
+import io.ktor.client.plugins.HttpRequestTimeoutException
+import io.ktor.client.plugins.ServerResponseException
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.SerializationException
 
 // Hands-on 2: Repository Pattern & Loading State
 // Bungkus fetchUsers() (dari Handson1KtorClient.kt) di balik sebuah Repository,
@@ -24,10 +29,18 @@ class UserRepository {
     suspend fun getUsers(): List<RemoteUser> = fetchUsers()
 }
 
-sealed class UiState {
-    data object Loading : UiState()
-    data class Success(val users: List<RemoteUser>) : UiState()
-    data class Error(val message: String) : UiState()
+sealed interface UiState {
+    data object Loading : UiState
+    data class Success(val users: List<RemoteUser>) : UiState
+    data class Error(val message: String) : UiState
+}
+
+fun pesanUntuk(e: Throwable): String = when (e) {
+    is ClientRequestException -> "Permintaan tidak valid (${e.response.status.value})"
+    is ServerResponseException -> "Server sedang bermasalah (${e.response.status.value})"
+    is HttpRequestTimeoutException -> "Waktu koneksi habis, coba lagi"
+    is SerializationException -> "Gagal memproses data dari server"
+    else -> e.message ?: "Terjadi kesalahan"
 }
 
 class UserListStateHolder(
@@ -41,8 +54,10 @@ class UserListStateHolder(
         try {
             val users = repository.getUsers()
             _state.value = UiState.Success(users)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
-            _state.value = UiState.Error(e.message ?: "Terjadi kesalahan")
+            _state.value = UiState.Error(pesanUntuk(e))
         }
     }
 }
